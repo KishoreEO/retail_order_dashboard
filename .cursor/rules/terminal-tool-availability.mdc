@@ -1,0 +1,17 @@
+---
+description: Respect terminal command availability and avoid failing git calls
+alwaysApply: true
+---
+
+# Terminal Tool Availability Rule
+
+- Treat `"The term '<command>' is not recognized..."` as a hard environment constraint.
+- If `git` is unavailable in this shell, do not run git commands repeatedly.
+- Use repository/file tools (`ReadFile`, `rg`, `Glob`) instead of shell git commands when possible.
+- If a requested task truly requires git and no alternative exists, state the blocker and ask for guidance.
+- Do not assume command output exists when the terminal reports unknown exit status.
+- Prefer actionable next steps that work in the current environment.
+
+## Example
+
+- If terminal output shows `git : The term 'git' is not recognized...`, skip `git status`/`git diff` attempts and continue with non-git diagnostics.

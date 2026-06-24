@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Deleted POs</title>
+
+    <link
+        rel="stylesheet"
+        href="/static/style.css"
+    >
+</head>
+
+<body>
+
+<div class="page">
+
+    <div class="topbar">
+
+        <div>
+            <h1>Deleted POs</h1>
+
+            <p>
+                These POs were removed from the dashboard.
+                Future Walmart or SPS scans will ask before
+                adding them again.
+            </p>
+        </div>
+
+        <div class="actions">
+            <a
+                class="btn secondary"
+                href="/"
+            >
+                Back to Dashboard
+            </a>
+        </div>
+
+    </div>
+
+    <table>
+
+        <thead>
+        <tr>
+            <th>Retailer</th>
+            <th>PO Number</th>
+            <th>Source</th>
+            <th>Source Document</th>
+            <th>Deleted At</th>
+            <th>Notes</th>
+        </tr>
+        </thead>
+
+        <tbody>
+        {% for row in rows %}
+        <tr>
+            <td>
+                <strong>
+                    {{ row["retailer"] or "" }}
+                </strong>
+            </td>
+
+            <td>
+                <strong>
+                    {{ row["po_number"] or "" }}
+                </strong>
+            </td>
+
+            <td>
+                {{ row["source"] or "" }}
+            </td>
+
+            <td>
+                {{ row["source_document_id"] or "" }}
+            </td>
+
+            <td>
+                {{ row["recorded_at"] or "" }}
+            </td>
+
+            <td>
+                {{ row["notes"] or "" }}
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="6">
+                No deleted POs have been recorded yet.
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+
+    </table>
+
+</div>
+
+</body>
+</html>

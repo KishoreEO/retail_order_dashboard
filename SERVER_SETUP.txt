@@ -1,0 +1,17 @@
+Retail Order Dashboard - GOUDAS-SERVER Setup
+=============================================
+
+Location: Z:\retail_order_dashboard
+Network:  \\GOUDAS-SERVER\Data\retail_order_dashboard
+
+See README.txt for the full runbook. Quick steps:
+
+1. copy .env.example .env  and fill in dashboard login values
+2. run_tests.bat            (must pass before deploy)
+3. run_website.bat          (keep window open)
+4. Open http://GOUDAS-SERVER:5000 and sign in
+
+If other PCs cannot connect: allow_firewall.bat (Run as administrator)
+
+For Remote Desktop access to the server, ask your IT admin to add your
+Windows account to the Remote Desktop Users group on GOUDAS-SERVER.

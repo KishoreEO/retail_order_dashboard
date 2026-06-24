@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Retail Order Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .login-wrap {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        .login-card {
+            background: #fff;
+            border: 1px solid #dde1e7;
+            border-radius: 10px;
+            padding: 2.5rem 2rem;
+            width: 100%;
+            max-width: 360px;
+            box-shadow: 0 4px 18px rgba(0,0,0,.08);
+        }
+        .login-card h1 {
+            font-size: 1.3rem;
+            margin: 0 0 1.6rem;
+            color: #1a1a2e;
+        }
+        .login-card label {
+            display: block;
+            font-size: .82rem;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: .3rem;
+        }
+        .login-card input[type=text],
+        .login-card input[type=password] {
+            width: 100%;
+            padding: .55rem .75rem;
+            border: 1px solid #cdd2d8;
+            border-radius: 6px;
+            font-size: .95rem;
+            margin-bottom: 1rem;
+            box-sizing: border-box;
+        }
+        .login-card input:focus {
+            outline: none;
+            border-color: #4361ee;
+            box-shadow: 0 0 0 3px rgba(67,97,238,.15);
+        }
+        .login-card .btn {
+            width: 100%;
+            padding: .65rem;
+            font-size: 1rem;
+        }
+        .login-error {
+            background: #fff0f0;
+            border: 1px solid #f5c6c6;
+            border-radius: 6px;
+            color: #c0392b;
+            padding: .6rem .85rem;
+            font-size: .88rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+<div class="login-wrap">
+    <div class="login-card">
+        <h1>Retail Order Dashboard</h1>
+
+        {% if error %}
+        <div class="login-error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('login', next=request.args.get('next', '')) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label for="username">Username</label>
+            <input
+                id="username"
+                type="text"
+                name="username"
+                autocomplete="username"
+                required
+                autofocus
+            >
+
+            <label for="password">Password</label>
+            <input
+                id="password"
+                type="password"
+                name="password"
+                autocomplete="current-password"
+                required
+            >
+
+            <button class="btn" type="submit">Sign in</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Retail Order Dashboard</title>
+
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    <link
+        rel="stylesheet"
+        href="/static/style.css"
+    >
+</head>
+
+<body>
+
+<div class="page">
+
+    <!-- =======================================================
+         TOP BAR
+         ======================================================= -->
+
+    <div class="topbar">
+
+        <div>
+            <h1>Retail Order Dashboard</h1>
+
+            <p>
+                Drag Walmart queued PDF packages here to
+                extract PO details.
+            </p>
+        </div>
+
+        <div class="actions">
+
+            <a
+                class="btn"
+                href="/add"
+            >
+                Add PO
+            </a>
+
+            <button
+                id="syncSpsButton"
+                class="btn secondary"
+                type="button"
+                onclick="syncSpsOrders()"
+            >
+                Auto Sync SPS
+            </button>
+
+            <button
+                id="syncRedwaveButton"
+                class="btn secondary"
+                type="button"
+                onclick="syncRedwaveOrders()"
+            >
+                Auto Sync Redwave
+            </button>
+
+            <button
+                id="syncC3Button"
+                class="btn secondary"
+                type="button"
+                onclick="syncC3Appointments()"
+            >
+                Sync Loblaw Appointments
+            </button>
+
+            <button
+                id="syncCostcoButton"
+                class="btn secondary"
+                type="button"
+                onclick="syncCostcoAppointments()"
+            >
+                Sync Costco Appointments
+            </button>
+
+            <button
+                class="btn danger-inline"
+                form="deleteForm"
+                type="submit"
+                onclick="return confirm('Delete selected POs?')"
+            >
+                Delete Selected
+            </button>
+
+            <a
+                class="btn secondary"
+                href="/export"
+            >
+                Export CSV
+            </a>
+
+            <a
+                class="btn secondary"
+                href="/deleted-pos"
+            >
+                Deleted POs
+            </a>
+
+            <a
+                class="btn secondary"
+                href="/logout"
+                style="margin-left:auto;"
+            >
+                Sign out
+            </a>
+
+        </div>
+    </div>
+
+
+    <!-- =======================================================
+         SPS SYNC MESSAGE
+         ======================================================= -->
+
+    <div
+        id="spsSyncMessage"
+        class="message"
+        style="display: none;"
+    ></div>
+
+
+    <!-- =======================================================
+         FILTERS
+         ======================================================= -->
+
+    <form
+        class="filters"
+        method="get"
+        action="/"
+    >
+
+        <select name="retailer">
+
+            <option value="">
+                All Retailers
+            </option>
+
+            {% set filter_retailers = retailer_options if retailer_options is defined else ["Walmart", "Costco Canada", "Loblaws", "Dollar Tree Canada", "Sobeys"] %}
+
+            {% for r in filter_retailers %}
+
+            <option
+                value="{{ r }}"
+                {% if retailer == r %}selected{% endif %}
+            >
+                {{ r }}
+            </option>
+
+            {% endfor %}
+
+        </select>
+
+
+        <select name="status">
+
+            <option value="">
+                All Statuses
+            </option>
+
+            {% for s in [
+                "Waiting for Appointment",
+                "Scheduled",
+                "Loaded",
+                "Shipped"
+            ] %}
+
+            <option
+                value="{{ s }}"
+                {% if status == s %}selected{% endif %}
+            >
+                {{ s }}
+            </option>
+
+            {% endfor %}
+
+        </select>
+
+
+        <input
+            type="text"
+            name="search"
+            placeholder="Search PO, destination, address"
+            value="{{ search or '' }}"
+        >
+
+
+        <button
+            class="btn"
+            type="submit"
+        >
+            Filter
+        </button>
+
+
+        <a
+            class="clear"
+            href="/"
+        >
+            Clear
+        </a>
+
+    </form>
+
+
+    <!-- =======================================================
+         PDF IMPORT MESSAGE
+         ======================================================= -->
+
+    {% if request.args.get("pdf_imported") %}
+
+    <div class="message">
+
+        PDF import complete:
+
+        {{ request.args.get("pdf_imported") }}
+        POs imported,
+
+        {{ request.args.get("pdf_skipped") }}
+        pages skipped.
+
+    </div>
+
+    {% endif %}
+
+
+    <!-- =======================================================
+         WALMART PDF DROP ZONE
+         ======================================================= -->
+
+    <div
+        id="dropZone"
+        class="drop-zone"
+    >
+
+        <strong>
+            Drag Walmart queued PDF package here
+        </strong>
+
+        <span>
+            Or click to upload a PDF.
+            It will read each page as one PO.
+        </span>
+
+        <input
+            id="fileInput"
+            type="file"
+            accept=".pdf,application/pdf"
+            hidden
+        >
+
+    </div>
+
+
+    <!-- =======================================================
+         PURCHASE ORDER TABLE
+         ======================================================= -->
+
+    <form
+        id="deleteForm"
+        method="post"
+        action="/delete-selected"
+    >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <table>
+
+            <thead>
+
+            <tr>
+
+                <th>
+                    <input
+                        id="selectAllCheckbox"
+                        type="checkbox"
+                        onclick="toggleAll(this)"
+                        aria-label="Select all purchase orders"
+                    >
+                </th>
+
+                <th>Retailer</th>
+                <th>PO Number</th>
+                <th>Destination</th>
+                <th>Ship Not Before</th>
+                <th>Ship No Later Than</th>
+                <th>Must Arrive By</th>
+                <th>Units</th>
+                <th>Appointment</th>
+                <th>Pallets</th>
+                <th>Status</th>
+                <th>Details</th>
+                <th>Edit</th>
+
+            </tr>
+
+            </thead>
+
+
+            <tbody>
+
+            {% for row in rows %}
+
+            {% set row_status = row["status"] or "Waiting for Appointment" %}
+
+            <tr
+                class="{{ row_status.lower().replace(' ', '-') }}"
+            >
+
+                <td>
+
+                    <input
+                        type="checkbox"
+                        name="selected_ids"
+                        value="{{ row['id'] }}"
+                        aria-label="Select PO {{ row['po_number'] }}"
+                    >
+
+                </td>
+
+
+                <td>
+
+                    <strong>
+                        {{ row["retailer"] or "" }}
+                    </strong>
+
+                </td>
+
+
+                <td>
+
+                    <strong>
+                        {{ row["po_number"] or "" }}
+                    </strong>
+
+                </td>
+
+
+                <td>
+
+                    <strong>
+                        {{
+                            row["destination_name"]
+                            or row["dc_store"]
+                            or ""
+                        }}
+                    </strong>
+
+                    <br>
+
+                    <small>
+                        {{ row["destination_address"] or "" }}
+                    </small>
+
+                </td>
+
+
+                <td>
+                    {{ row["ship_not_before"] or "" }}
+                </td>
+
+
+                <td>
+                    {{ row["ship_no_later_than"] or "" }}
+                </td>
+
+
+                <td>
+                    {{ row["must_arrive_by"] or "" }}
+                </td>
+
+
+                <td>
+                    {{ row["total_units"] or "" }}
+                </td>
+
+
+                <td>
+
+                    {{ row["appointment_date"] or "" }}
+
+                    {{ row["appointment_time"] or "" }}
+
+                </td>
+
+
+                <td>
+                    {{ row["pallets"] or "" }}
+                </td>
+
+
+                <td>
+
+                    <span class="pill">
+                        {{ row_status }}
+                    </span>
+
+                </td>
+
+
+                <td>
+
+                    <a href="/details/{{ row['id'] }}">
+                        Details
+                    </a>
+
+                </td>
+
+
+                <td>
+
+                    <a href="/edit/{{ row['id'] }}">
+                        Edit
+                    </a>
+
+                </td>
+
+            </tr>
+
+
+            {% else %}
+
+            <tr>
+
+                <td
+                    colspan="13"
+                    class="empty"
+                >
+                    No POs yet. Drag a Walmart queued PDF here
+                    or press Auto Sync SPS / Auto Sync Redwave.
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </form>
+
+</div>
+
+
+<script>
+
+/* ============================================================
+   CSRF TOKEN HELPER
+   ============================================================ */
+
+function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : "";
+}
+
+
+/* ============================================================
+   SELECT ALL CHECKBOXES
+   ============================================================ */
+
+function toggleAll(source) {
+
+    const checkboxes = document.querySelectorAll(
+        'input[name="selected_ids"]'
+    );
+
+    checkboxes.forEach((checkbox) => {
+        checkbox.checked = source.checked;
+    });
+}
+
+
+/* ============================================================
+   SPS AUTO SYNC
+   ============================================================ */
+
+let spsSyncRunning = false;
+let redwaveSyncRunning = false;
+let c3SyncRunning = false;
+let costcoSyncRunning = false;
+
+
+function buildDeletedPoPrompt(sourceName, items) {
+
+    const rows = Array.isArray(items) ? items : [];
+
+    const shownRows = rows
+        .slice(0, 12)
+        .map((item) => {
+            const retailer = item.retailer || "";
+            const poNumber = item.po_number || "";
+
+            return "- " + retailer + " PO " + poNumber;
+        })
+        .join("\n");
+
+    const extraCount = Math.max(
+        0,
+        rows.length - 12
+    );
+
+    const extraText = extraCount > 0
+        ? "\n... and " + extraCount + " more."
+        : "";
+
+    return (
+        sourceName +
+        " found PO(s) that were previously deleted:\n\n" +
+        shownRows +
+        extraText +
+        "\n\nWould you still like to add them to the dashboard?"
+    );
+
+}
+
+
+async function syncSpsOrders(restoreDeleted = false) {
+
+    if (spsSyncRunning) {
+        return;
+    }
+
+    const button = document.getElementById(
+        "syncSpsButton"
+    );
+
+    const message = document.getElementById(
+        "spsSyncMessage"
+    );
+
+    spsSyncRunning = true;
+
+    button.disabled = true;
+    button.textContent = "Scanning SPS...";
+
+    showSpsMessage(
+        "Opening SPS Transactions and scanning " +
+        "the first 4 pages. Do not close the SPS window.",
+        "info"
+    );
+
+    try {
+
+        const response = await fetch(
+            "/api/sync-sps",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": getCsrfToken()
+                },
+                body: JSON.stringify({
+                    restore_deleted: restoreDeleted
+                })
+            }
+        );
+
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch (jsonError) {
+            throw new Error(
+                "The server returned an invalid response. " +
+                "Check the Flask command window for the error."
+            );
+        }
+
+
+        if (!response.ok || !result.success) {
+            if (
+                result.login_required &&
+                result.login_url
+            ) {
+                window.open(
+                    result.login_url,
+                    "_blank",
+                    "noopener"
+                );
+            }
+
+            throw new Error(
+                result.message ||
+                "SPS synchronization failed."
+            );
+
+        }
+
+        const deletedConflicts =
+            result.deleted_conflicts || [];
+
+        if (
+            !restoreDeleted &&
+            result.requires_confirmation &&
+            deletedConflicts.length > 0
+        ) {
+
+            const shouldRestore = confirm(
+                buildDeletedPoPrompt(
+                    "SPS",
+                    deletedConflicts
+                )
+            );
+
+            if (shouldRestore) {
+
+                showSpsMessage(
+                    "Restoring previously deleted SPS POs...",
+                    "info"
+                );
+
+                spsSyncRunning = false;
+                await syncSpsOrders(true);
+                return;
+
+            }
+
+        }
+
+
+        const pagesScanned =
+            Number(result.pages_scanned || 0);
+
+        const rowsScanned =
+            Number(result.rows_scanned || 0);
+
+        const newRowsFound =
+            Number(result.new_rows_found || 0);
+
+        const newOrdersImported =
+            Number(result.new_orders_imported || 0);
+
+        const alreadyImported =
+            Number(result.already_imported || 0);
+
+        const detailsUpdated =
+            Number(result.details_updated || 0);
+
+        const openOrdersIgnored =
+            Number(result.open_rows_ignored || 0);
+
+        const deletedConflictsCount =
+            Number(result.deleted_conflicts_count || 0);
+
+        const deletedConflictText =
+            deletedConflictsCount > 0
+                ? " " + deletedConflictsCount +
+                  " previously deleted PO(s) were left off."
+                : "";
+
+        const detailUpdateText =
+            detailsUpdated > 0
+                ? " " + detailsUpdated +
+                  " existing PO(s) were filled with SPS details."
+                : "";
+
+
+        showSpsMessage(
+            "SPS sync complete. " +
+            pagesScanned + " pages scanned, " +
+            rowsScanned + " orders checked, " +
+            newRowsFound + " New orders found, " +
+            newOrdersImported + " imported, " +
+            alreadyImported + " already imported, and " +
+            openOrdersIgnored + " Open orders ignored." +
+            deletedConflictText +
+            detailUpdateText,
+            "success"
+        );
+
+
+        setTimeout(() => {
+            window.location.reload();
+        }, 1800);
+
+    } catch (error) {
+
+        console.error(
+            "SPS sync error:",
+            error
+        );
+
+        const lowerMessage = String(
+            error && error.message
+                ? error.message
+                : ""
+        ).toLowerCase();
+
+        const loginHint = lowerMessage.includes(
+            "login"
+        )
+            ? " SPS login page was opened on this computer."
+            : "";
+
+        showSpsMessage(
+            "SPS sync failed: " +
+            error.message +
+            loginHint,
+            "error"
+        );
+
+    } finally {
+
+        spsSyncRunning = false;
+
+        button.disabled = false;
+        button.textContent = "Auto Sync SPS";
+
+    }
+}
+
+
+async function syncRedwaveOrders(restoreDeleted = false) {
+
+    if (redwaveSyncRunning) {
+        return;
+    }
+
+    const button = document.getElementById(
+        "syncRedwaveButton"
+    );
+
+    redwaveSyncRunning = true;
+    button.disabled = true;
+    button.textContent = "Scanning Redwave...";
+
+    showSpsMessage(
+        "Opening Redwave PO-Inbox and scanning " +
+        "the first 4 pages for New Sobeys orders.",
+        "info"
+    );
+
+    try {
+        const response = await fetch(
+            "/api/sync-redwave",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": getCsrfToken()
+                },
+                body: JSON.stringify({
+                    restore_deleted: restoreDeleted
+                })
+            }
+        );
+
+        let result;
+        try {
+            result = await response.json();
+        } catch (jsonError) {
+            throw new Error(
+                "The server returned an invalid response. " +
+                "Check the Flask command window for the error."
+            );
+        }
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message ||
+                "Redwave synchronization failed."
+            );
+        }
+
+        const deletedConflicts =
+            result.deleted_conflicts || [];
+
+        if (
+            !restoreDeleted &&
+            result.requires_confirmation &&
+            deletedConflicts.length > 0
+        ) {
+            const shouldRestore = confirm(
+                buildDeletedPoPrompt(
+                    "Redwave",
+                    deletedConflicts
+                )
+            );
+
+            if (shouldRestore) {
+                redwaveSyncRunning = false;
+                await syncRedwaveOrders(true);
+                return;
+            }
+        }
+
+        const pagesScanned =
+            Number(result.pages_scanned || 0);
+        const rowsScanned =
+            Number(result.rows_scanned || 0);
+        const newRowsFound =
+            Number(result.new_rows_found || 0);
+        const newOrdersImported =
+            Number(result.new_orders_imported || 0);
+        const alreadyImported =
+            Number(result.already_imported || 0);
+        const nonNewRowsIgnored =
+            Number(result.non_new_rows_ignored || 0);
+        const detailsUpdated =
+            Number(result.details_updated || 0);
+
+        showSpsMessage(
+            "Redwave sync complete. " +
+            pagesScanned + " pages scanned, " +
+            rowsScanned + " rows checked, " +
+            newRowsFound + " New rows found, " +
+            newOrdersImported + " imported, " +
+            alreadyImported + " already imported, " +
+            nonNewRowsIgnored + " non-New rows ignored, and " +
+            detailsUpdated + " existing PO(s) updated.",
+            "success"
+        );
+
+        setTimeout(() => {
+            window.location.reload();
+        }, 1800);
+
+    } catch (error) {
+        console.error(
+            "Redwave sync error:",
+            error
+        );
+
+        showSpsMessage(
+            "Redwave sync failed: " + error.message,
+            "error"
+        );
+    } finally {
+        redwaveSyncRunning = false;
+        button.disabled = false;
+        button.textContent = "Auto Sync Redwave";
+    }
+}
+
+
+async function syncC3Appointments() {
+
+    if (c3SyncRunning) {
+        return;
+    }
+
+    const button = document.getElementById(
+        "syncC3Button"
+    );
+
+    c3SyncRunning = true;
+    button.disabled = true;
+    button.textContent = "Checking C3...";
+
+    showSpsMessage(
+        "Opening C3 (Loblaw) and checking which waiting " +
+        "Loblaw POs already have a booked appointment.",
+        "info"
+    );
+
+    try {
+        const response = await fetch(
+            "/api/sync-c3",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": getCsrfToken()
+                },
+                body: JSON.stringify({})
+            }
+        );
+
+        let result;
+        try {
+            result = await response.json();
+        } catch (jsonError) {
+            throw new Error(
+                "The server returned an invalid response. " +
+                "Check the Flask command window for the error."
+            );
+        }
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message ||
+                "C3 Loblaw appointment check failed."
+            );
+        }
+
+        const posChecked =
+            Number(result.pos_checked || 0);
+        const reservationsFound =
+            Number(result.reservations_found || 0);
+        const scheduledUpdated =
+            Number(result.scheduled_updated || 0);
+        const stillWaiting =
+            Number(result.still_waiting || 0);
+
+        showSpsMessage(
+            "C3 Loblaw check complete. " +
+            posChecked + " waiting PO(s) checked, " +
+            reservationsFound + " C3 reservation(s) read, " +
+            scheduledUpdated + " marked Scheduled, and " +
+            stillWaiting + " still waiting.",
+            "success"
+        );
+
+        setTimeout(() => {
+            window.location.reload();
+        }, 1800);
+
+    } catch (error) {
+        console.error(
+            "C3 sync error:",
+            error
+        );
+
+        showSpsMessage(
+            "C3 Loblaw appointment check failed: " + error.message,
+            "error"
+        );
+    } finally {
+        c3SyncRunning = false;
+        button.disabled = false;
+        button.textContent = "Sync Loblaw Appointments";
+    }
+}
+
+
+async function syncCostcoAppointments() {
+
+    if (costcoSyncRunning) {
+        return;
+    }
+
+    const button = document.getElementById(
+        "syncCostcoButton"
+    );
+
+    costcoSyncRunning = true;
+    button.disabled = true;
+    button.textContent = "Checking Costco...";
+
+    showSpsMessage(
+        "Opening Costco My Appointments and checking " +
+        "which waiting Costco POs are already scheduled.",
+        "info"
+    );
+
+    try {
+        const response = await fetch(
+            "/api/sync-costco-appointments",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": getCsrfToken()
+                },
+                body: JSON.stringify({})
+            }
+        );
+
+        let result;
+        try {
+            result = await response.json();
+        } catch (jsonError) {
+            throw new Error(
+                "The server returned an invalid response. " +
+                "Check the Flask command window for the error."
+            );
+        }
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message ||
+                "Costco appointment check failed."
+            );
+        }
+
+        const posChecked =
+            Number(result.pos_checked || 0);
+        const appointmentsFound =
+            Number(result.appointments_found || 0);
+        const scheduledUpdated =
+            Number(result.scheduled_updated || 0);
+        const stillWaiting =
+            Number(result.still_waiting || 0);
+
+        showSpsMessage(
+            "Costco appointment check complete. " +
+            posChecked + " waiting PO(s) checked, " +
+            appointmentsFound + " appointment PO mapping(s) read, " +
+            scheduledUpdated + " marked Scheduled, and " +
+            stillWaiting + " still waiting.",
+            "success"
+        );
+
+        setTimeout(() => {
+            window.location.reload();
+        }, 1800);
+
+    } catch (error) {
+        console.error(
+            "Costco sync error:",
+            error
+        );
+
+        showSpsMessage(
+            "Costco appointment check failed: " + error.message,
+            "error"
+        );
+    } finally {
+        costcoSyncRunning = false;
+        button.disabled = false;
+        button.textContent = "Sync Costco Appointments";
+    }
+}
+
+
+/* ============================================================
+   SPS MESSAGE DISPLAY
+   ============================================================ */
+
+function showSpsMessage(text, type) {
+
+    const message = document.getElementById(
+        "spsSyncMessage"
+    );
+
+    message.style.display = "block";
+    message.textContent = text;
+
+    message.classList.remove(
+        "success-message",
+        "error-message",
+        "info-message"
+    );
+
+    if (type === "success") {
+
+        message.classList.add(
+            "success-message"
+        );
+
+    } else if (type === "error") {
+
+        message.classList.add(
+            "error-message"
+        );
+
+    } else {
+
+        message.classList.add(
+            "info-message"
+        );
+
+    }
+}
+
+
+/* ============================================================
+   WALMART PDF UPLOAD
+   ============================================================ */
+
+const dropZone = document.getElementById(
+    "dropZone"
+);
+
+const fileInput = document.getElementById(
+    "fileInput"
+);
+
+
+function resetDropZone() {
+
+    dropZone.innerHTML = `
+        <strong>
+            Drag Walmart queued PDF package here
+        </strong>
+
+        <span>
+            Or click to upload a PDF.
+            It will read each page as one PO.
+        </span>
+
+        <input
+            id="fileInput"
+            type="file"
+            accept=".pdf,application/pdf"
+            hidden
+        >
+    `;
+
+    reconnectFileInput();
+
+}
+
+
+function reconnectFileInput() {
+
+    const newFileInput = document.getElementById(
+        "fileInput"
+    );
+
+    if (!newFileInput) {
+        return;
+    }
+
+    newFileInput.addEventListener(
+        "change",
+        () => {
+
+            if (
+                newFileInput.files &&
+                newFileInput.files.length > 0
+            ) {
+
+                uploadFile(
+                    newFileInput.files[0]
+                );
+
+            }
+
+        }
+    );
+
+}
+
+
+async function uploadFile(
+    file,
+    restoreDeleted = false
+) {
+
+    if (!file) {
+        return;
+    }
+
+
+    const filename = file.name.toLowerCase();
+
+    if (
+        file.type !== "application/pdf" &&
+        !filename.endsWith(".pdf")
+    ) {
+
+        alert(
+            "Please upload a PDF file."
+        );
+
+        return;
+    }
+
+
+    const formData = new FormData();
+
+    formData.append(
+        "file",
+        file
+    );
+
+    formData.append(
+        "restore_deleted",
+        restoreDeleted ? "true" : "false"
+    );
+
+
+    dropZone.innerHTML = `
+        <strong>
+            Uploading and reading PDF...
+        </strong>
+
+        <span>
+            This can take a minute for large files.
+        </span>
+    `;
+
+
+    try {
+
+        const response = await fetch(
+            "/upload-walmart-pdf",
+            {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": getCsrfToken()
+                },
+                body: formData
+            }
+        );
+
+
+        let data;
+
+        try {
+            data = await response.json();
+        } catch (jsonError) {
+
+            throw new Error(
+                "The server returned an invalid response."
+            );
+
+        }
+
+
+        if (!response.ok || !data.ok) {
+
+            throw new Error(
+                data.message ||
+                "The Walmart PDF upload failed."
+            );
+
+        }
+
+        const deletedConflicts =
+            data.deleted_conflicts || [];
+
+        if (
+            !restoreDeleted &&
+            data.requires_confirmation &&
+            deletedConflicts.length > 0
+        ) {
+
+            const shouldRestore = confirm(
+                buildDeletedPoPrompt(
+                    "Walmart PDF import",
+                    deletedConflicts
+                )
+            );
+
+            if (shouldRestore) {
+                await uploadFile(file, true);
+                return;
+            }
+
+        }
+
+
+        const deletedConflictsCount =
+            Number(data.deleted_conflicts_count || 0);
+
+        const deletedConflictText =
+            deletedConflictsCount > 0
+                ? "\n\n" + deletedConflictsCount +
+                  " previously deleted PO(s) were left off."
+                : "";
+
+        alert(
+            (
+                data.message ||
+                "Walmart PDF import completed."
+            ) + deletedConflictText
+        );
+
+
+        window.location.reload();
+
+    } catch (error) {
+
+        console.error(
+            "PDF upload error:",
+            error
+        );
+
+        alert(
+            "Upload failed: " + error.message
+        );
+
+        resetDropZone();
+
+    }
+
+}
+
+
+/* ============================================================
+   DROP-ZONE EVENTS
+   ============================================================ */
+
+dropZone.addEventListener(
+    "click",
+    () => {
+
+        const currentInput = document.getElementById(
+            "fileInput"
+        );
+
+        if (currentInput) {
+            currentInput.click();
+        }
+
+    }
+);
+
+
+fileInput.addEventListener(
+    "change",
+    () => {
+
+        if (
+            fileInput.files &&
+            fileInput.files.length > 0
+        ) {
+
+            uploadFile(
+                fileInput.files[0]
+            );
+
+        }
+
+    }
+);
+
+
+dropZone.addEventListener(
+    "dragover",
+    (event) => {
+
+        event.preventDefault();
+
+        dropZone.classList.add(
+            "dragover"
+        );
+
+    }
+);
+
+
+dropZone.addEventListener(
+    "dragleave",
+    () => {
+
+        dropZone.classList.remove(
+            "dragover"
+        );
+
+    }
+);
+
+
+dropZone.addEventListener(
+    "drop",
+    (event) => {
+
+        event.preventDefault();
+
+        dropZone.classList.remove(
+            "dragover"
+        );
+
+
+        if (
+            event.dataTransfer.files &&
+            event.dataTransfer.files.length > 0
+        ) {
+
+            uploadFile(
+                event.dataTransfer.files[0]
+            );
+
+        }
+
+    }
+);
+
+</script>
+
+</body>
+</html>

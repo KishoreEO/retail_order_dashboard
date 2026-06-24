@@ -1,0 +1,69 @@
+# Local secrets — never commit
+.env
+.env.*
+
+# Python cache and virtual environment artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+
+# Local Cursor/editor/system artifacts
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
+.DS_Store
+Thumbs.db
+
+# Local data and uploads
+orders.db
+Uploads/
+Imports/
+po_documents/
+
+# Runtime/browser automation state
+*_browser_profile/
+*_debug/
+debug_*_text/
+costco_secrets.json
+
+# Logs and temporary outputs
+*.log
+*.tmp
+*.temp
+
+# Large local installers/binaries
+*.exe
+*.msix
+*.msi
+
+# SQLite runtime files
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Testing and temporary development files
+.pytest_cache/
+_tmp_*.py
+
+# Local editor settings
+.vscode/
+
+# Browser profiles and authentication state
+browser_profile/
+browser_profiles/
+playwright-profile/
+cookies.json
+storage_state.json
+auth.json
+
+# Generated debugging/output folders
+downloads/
+archive/
+screenshots/
+debug/
+debug_html/

@@ -1,0 +1,13 @@
+flask
+flask-login
+flask-wtf
+waitress
+python-dotenv
+pandas
+openpyxl
+xlrd
+PyMuPDF
+pytesseract
+Pillow
+werkzeug
+playwright

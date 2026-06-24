@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Import Walmart CSV</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="page narrow">
+    <h1>Import Walmart WebEDI CSV</h1>
+    <p>In Walmart WebEDI, click <strong>Export Grid</strong>, save the CSV, then upload it here.</p>
+
+    <form method="post" enctype="multipart/form-data" class="card">
+        <input type="file" name="file" accept=".csv,.txt" required>
+        <button class="btn" type="submit">Import</button>
+        <a class="clear" href="/">Back</a>
+    </form>
+
+    {% if message %}
+    <p class="message">{{ message }}</p>
+    {% endif %}
+</div>
+</body>
+</html>

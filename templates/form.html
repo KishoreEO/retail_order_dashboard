@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{% if item %}Edit{% else %}Add{% endif %} PO</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="page narrow">
+    <h1>{% if item %}Edit PO{% else %}Add PO{% endif %}</h1>
+
+    <form method="post" class="card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Retailer</label>
+        {% set options = retailers if retailers is defined else (retailer_options if retailer_options is defined else ["Walmart", "Costco Canada", "Loblaws", "Dollar Tree Canada", "Sobeys"]) %}
+        {% if selected_retailer is defined %}
+            {% set current_retailer = selected_retailer %}
+        {% elif item and item["retailer"] == "Costco" %}
+            {% set current_retailer = "Costco Canada" %}
+        {% else %}
+            {% set current_retailer = item["retailer"] if item else "" %}
+        {% endif %}
+        <select name="retailer" required>
+            {% if item and current_retailer and current_retailer not in options %}
+            <option value="{{ current_retailer }}" selected>{{ current_retailer }}</option>
+            {% endif %}
+            {% for r in options %}
+            <option value="{{r}}" {% if item and current_retailer == r %}selected{% endif %}>{{r}}</option>
+            {% endfor %}
+        </select>
+
+        <label>PO Number</label>
+        <input name="po_number" required value="{{ item['po_number'] if item else '' }}">
+
+        <label>Destination Name</label>
+        <input name="destination_name" value="{{ item['destination_name'] if item else '' }}">
+
+        <label>Destination Address</label>
+        <input name="destination_address" value="{{ item['destination_address'] if item else '' }}">
+
+        <label>PO Date</label>
+        <input name="po_date" value="{{ item['po_date'] if item else '' }}">
+
+        <label>Ship Not Before</label>
+        <input name="ship_not_before" value="{{ item['ship_not_before'] if item else '' }}">
+
+        <label>Ship No Later Than</label>
+        <input name="ship_no_later_than" value="{{ item['ship_no_later_than'] if item else '' }}">
+
+        <label>Must Arrive By</label>
+        <input name="must_arrive_by" value="{{ item['must_arrive_by'] if item else '' }}">
+
+        <label>Total Units</label>
+        <input name="total_units" value="{{ item['total_units'] if item else '' }}">
+
+        <label>Appointment Date</label>
+        <input type="date" name="appointment_date" value="{{ item['appointment_date'] if item else '' }}">
+
+        <label>Appointment Time</label>
+        <input type="time" name="appointment_time" value="{{ item['appointment_time'] if item else '' }}">
+
+        <label>DC/Store</label>
+        <input name="dc_store" value="{{ item['dc_store'] if item else '' }}">
+
+        <label>Pallets</label>
+        <input type="number" name="pallets" value="{{ item['pallets'] if item and item['pallets'] else '' }}">
+
+        <label>Status</label>
+        <select name="status">
+            {% for s in ["Waiting for Appointment", "Scheduled", "Loaded", "Shipped"] %}
+            <option value="{{s}}" {% if item and item["status"] == s %}selected{% endif %}>{{s}}</option>
+            {% endfor %}
+        </select>
+
+        <label>Notes</label>
+        <textarea name="notes">{{ item['notes'] if item else '' }}</textarea>
+
+        <button class="btn" type="submit">Save</button>
+        <a class="clear" href="/">Cancel</a>
+    </form>
+
+    {% if item %}
+    <form
+        method="post"
+        action="/delete/{{ item['id'] }}"
+        onsubmit="return confirmSinglePoDelete({{ item['po_number']|tojson }}, {{ item['retailer']|tojson }})"
+    >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="danger" type="submit">Delete</button>
+    </form>
+    {% endif %}
+</div>
+
+<script>
+function confirmSinglePoDelete(poNumber, retailer) {
+    const label = (
+        (retailer || "Retailer") +
+        " PO " +
+        (poNumber || "")
+    ).trim();
+
+    const firstConfirmation = confirm(
+        "Delete " + label + " from the dashboard?"
+    );
+
+    if (!firstConfirmation) {
+        return false;
+    }
+
+    return confirm(
+        "Final check: this PO will be marked as deleted. " +
+        "Future Walmart or SPS scans will ask before adding it again. " +
+        "Do you still want to delete " + label + "?"
+    );
+}
+</script>
+</body>
+</html>

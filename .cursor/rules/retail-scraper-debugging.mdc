@@ -1,0 +1,28 @@
+---
+description: Rules for debugging and modifying the retail order scrapers
+alwaysApply: true
+---
+
+# Retail Scraper Debugging and Modification Rules
+
+- Inspect the live page with Playwright MCP before guessing selectors.
+- Use Context7 before using unfamiliar Playwright or Flask APIs.
+- Diagnose and explain the root cause before modifying code.
+- Make the smallest necessary change; do not rewrite entire files.
+- Preserve working SPS, Walmart, Costco, Loblaws and Dollar Tree logic.
+- Keep each retailer parser separated.
+- Never import duplicate purchase orders.
+- Never re-import purchase orders deliberately deleted by the user.
+- Use explicit waits and bounded retries instead of arbitrary long sleeps.
+- When scraping fails, save the URL, error, screenshot and relevant HTML.
+- Never store login credentials, cookies or secrets in source control.
+- Run relevant tests after every code change.
+- Before finishing, report the root cause, files changed and tests performed.
+
+## GTIN item-number rule
+
+Take `digits[-4:-1]` and remove leading zeroes.
+
+Examples:
+- `10065349005410` becomes `541`.
+- `065349000166` becomes `16`.

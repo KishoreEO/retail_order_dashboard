@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Order Details</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="page details-page">
+    <h1>Order Details</h1>
+
+    <div class="card">
+        <h2>{{ item["retailer"] }} - {{ item["po_number"] }}</h2>
+
+        <p><strong>Retailer:</strong> {{ item["retailer"] or "" }}</p>
+        <p><strong>Partner:</strong> {{ item["partner"] or "" }}</p>
+        <p><strong>PO Number:</strong> {{ item["po_number"] or "" }}</p>
+        <p><strong>PO Date:</strong> {{ item["po_date"] or "" }}</p>
+
+        <hr>
+
+        <p><strong>Requested Ship Date:</strong> {{ item["requested_ship_date"] or item["ship_not_before"] or "" }}</p>
+        <p><strong>Requested Delivery Date:</strong> {{ item["requested_delivery_date"] or item["must_arrive_by"] or "" }}</p>
+        <p><strong>Cancel Date:</strong> {{ item["cancel_date"] or item["ship_no_later_than"] or "" }}</p>
+
+        <hr>
+
+        <p><strong>Destination:</strong> {{ item["destination_name"] or "" }}</p>
+        <p><strong>Address:</strong> {{ item["destination_address"] or "" }}</p>
+
+        <hr>
+
+        <p><strong>Total Units:</strong> {{ item["total_units"] or "" }}</p>
+        <p><strong>Pallets:</strong> {{ item["pallets"] or "" }}</p>
+        <p><strong>Status:</strong> {{ item["status"] or "" }}</p>
+
+        <hr>
+
+        <h3>Item Details</h3>
+
+        {% if item_rows %}
+            <div class="items-table-wrap">
+                <table class="items-table">
+                    <thead>
+                    <tr>
+                        <th>Item #</th>
+                        <th>Walmart Item</th>
+                        <th>Qty</th>
+                        <th>UOM</th>
+                        <th>Description</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in item_rows %}
+                    <tr>
+                        <td>{{ row["item_number"] }}</td>
+                        <td>{{ row["walmart_item"] }}</td>
+                        <td>{{ row["quantity"] }}</td>
+                        <td>{{ row["uom"] }}</td>
+                        <td>{{ row["description"] }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% elif item["item_description"] %}
+            <pre class="details-box">{{ item["item_description"] }}</pre>
+        {% else %}
+            <p>No item details were captured for this order yet.</p>
+        {% endif %}
+
+        <hr>
+
+        <h3>Original PO</h3>
+        {% if document %}
+            <p>
+                <a class="btn" href="/details/{{ item['id'] }}/document" target="_blank" rel="noopener">
+                    View Original PO
+                </a>
+                <span class="muted">{{ document["label"] }}</span>
+            </p>
+        {% else %}
+            <p>No original PO document is attached yet.</p>
+        {% endif %}
+
+        <hr>
+
+        <h3>Notes</h3>
+        <p>{{ item["notes"] or "" }}</p>
+
+        <div class="actions">
+            <a class="btn" href="/edit/{{ item['id'] }}">Edit</a>
+            <a class="btn secondary" href="/">Back to Dashboard</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>
